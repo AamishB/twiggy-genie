@@ -1,5 +1,12 @@
 from sqlalchemy import (
-    Boolean, CheckConstraint, Float, ForeignKey, Integer, SmallInteger, String, Text,
+    Boolean,
+    CheckConstraint,
+    Float,
+    ForeignKey,
+    Integer,
+    SmallInteger,
+    String,
+    Text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
