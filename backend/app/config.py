@@ -10,6 +10,16 @@ class Settings(BaseSettings):
 
     app_name: str = "Twiggy"
     environment: str = "dev"
+    database_url: str
+
+    @property
+    def sqlalchemy_url(self) -> str:
+        """Neon gives postgresql://...; SQLAlchemy needs to be told to use psycopg 3."""
+        url = self.database_url
+        for prefix in ("postgresql://", "postgres://"):
+            if url.startswith(prefix):
+                return "postgresql+psycopg://" + url[len(prefix):]
+        return url
 
 
 @lru_cache
