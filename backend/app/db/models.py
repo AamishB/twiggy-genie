@@ -1,12 +1,18 @@
+import uuid
+from datetime import datetime
+
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    DateTime,
     Float,
     ForeignKey,
     Integer,
     SmallInteger,
     String,
     Text,
+    Uuid,
+    func,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -15,6 +21,9 @@ from app.db.base import Base
 
 VEG_TYPES = ("veg", "egg", "nonveg")
 ALLERGENS = ("dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shellfish")
+ALLERGEN_CHECK = (
+    "allergens <@ ARRAY['dairy','gluten','soy','peanut','tree_nut','egg','shellfish']::varchar[]"
+)
 
 
 class Restaurant(Base):
@@ -70,3 +79,57 @@ class Dish(Base):
             name="known_allergens",
         ),
     )
+    
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    email: Mapped[str | None] = mapped_column(String(254), unique=True)  # stored lowercased
+    password_hash: Mapped[str | None] = mapped_column(String(100))
+    name: Mapped[str] = mapped_column(String(80))
+
+    # Profile
+    diet: Mapped[str] = mapped_column(String(12))
+    allergens: Mapped[list[str]] = mapped_column(ARRAY(String(20)), default=list)
+    city: Mapped[str] = mapped_column(String(40))
+    area: Mapped[str] = mapped_column(String(20), default="Central")
+    address_line: Mapped[str | None] = mapped_column(String(200))  # display only
+    default_budget: Mapped[int] = mapped_column(Integer, default=500)
+
+    is_eval: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint("diet IN ('veg', 'eggetarian', 'jain', 'nonveg')", name="diet"),
+        CheckConstraint(ALLERGEN_CHECK, name="known_allergens"),
+        CheckConstraint(
+            "city IN ('Bengaluru','Chennai','Delhi','Hyderabad','Mumbai','Pune')", name="city"
+        ),
+        CheckConstraint("area IN ('Central','North','South','East','West')", name="area"),
+        CheckConstraint("default_budget > 0", name="budget_positive"),
+        # Eval users are created by the test endpoint and never log in with a password
+        CheckConstraint(
+            "is_eval OR (email IS NOT NULL AND password_hash IS NOT NULL)",
+            name="real_users_can_log_in",
+        ),
+    )
+
+
+class AuthToken(Base):
+    """Web sessions and MCP bearer tokens. Only a SHA-256 hash of each token is stored."""
+
+    __tablename__ = "auth_tokens"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    label: Mapped[str | None] = mapped_column(String(60))  # e.g. "Claude Desktop"
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (CheckConstraint("kind IN ('session', 'mcp')", name="kind"),)
