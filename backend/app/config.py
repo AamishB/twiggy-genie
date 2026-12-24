@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     app_name: str = "Twiggy"
     environment: str = "dev"
     database_url: str
+    enforce_open_hours: bool = True
 
     @property
     def sqlalchemy_url(self) -> str:

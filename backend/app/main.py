@@ -1,7 +1,9 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
-from app.api import auth, eval
+from app.api import auth, catalogue, eval
 from app.config import get_settings
+from app.core.errors import TwiggyError
 
 
 def create_app() -> FastAPI:
@@ -14,6 +16,14 @@ def create_app() -> FastAPI:
 
     app.include_router(auth.router)
     app.include_router(eval.router)
+    
+    @app.exception_handler(TwiggyError)
+    def handle_twiggy_error(request: Request, error: TwiggyError) -> JSONResponse:
+        return JSONResponse(
+            status_code=error.status, content={"error": {"code": error.code, "message": error.message}}
+        )
+
+    app.include_router(catalogue.router)
     return app
 
 
