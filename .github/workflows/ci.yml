@@ -31,6 +31,8 @@ jobs:
         run: uv sync --locked
       - name: Apply migrations
         run: uv run alembic upgrade head
+      - name: Seed catalogue
+        run: uv run python -m app.db.seed
       - name: Lint
         run: uv run ruff check .
       - name: Test
