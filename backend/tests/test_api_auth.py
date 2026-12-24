@@ -71,7 +71,9 @@ def test_user_cannot_revoke_another_users_token(client):
     as_b = {"Authorization": f"Bearer {token_b}"}
 
     assert client.delete(f"/api/me/mcp-tokens/{token_a['id']}", headers=as_b).status_code == 404
-    assert client.get("/api/me/mcp-tokens", headers=as_b).json() == []
+    b_tokens = client.get("/api/me/mcp-tokens", headers=as_b).json()
+    assert token_a["id"] not in [t["id"] for t in b_tokens]
+    assert [t["label"] for t in b_tokens] == ["eval"]  # only B's own eval token
 
     # A's token still works
     as_a = {"Authorization": f"Bearer {token_a['token']}"}
