@@ -85,3 +85,103 @@ Each entry: what we chose, why, and what we gave up.
 
 - **Why:** production's schema always matches the deployed code. If a migration fails, the app doesn't start and Render keeps the previous version running.
 - **Trade-off:** safe only with one instance. Several instances would race to migrate, and we'd then need a separate release step.
+
+## Users and auth
+
+### UUID user ids
+
+- **Why:** sequential ids (1, 2, 3) can be guessed and reveal how many users exist. UUIDs can't be guessed. Isolation still never relies on this alone: every query filters by the logged-in user.
+- **Trade-off:** longer ids that are harder to read in logs.
+
+### Profile fields on the user row
+
+- **Why:** each user has exactly one profile, so a separate table would only add a join.
+- **Trade-off:** if users ever needed several addresses, they'd need their own table.
+
+### One token table, scoped by kind
+
+- **Why:** web sessions and MCP tokens share one verification path, with expiry and revocation. The `kind` field means a session cookie can't be used as an MCP bearer token, or the reverse.
+- **Trade-off:** one table serves two purposes, so every query must filter by kind.
+
+### SHA-256 for tokens, bcrypt for passwords
+
+- **Why:** passwords are short and guessable, so they need a deliberately slow hash. Tokens are 256 random bits, so guessing is impossible and a fast hash is safe. A fast, unsalted hash also lets us look tokens up by hash, which bcrypt's random salt prevents.
+- **Trade-off:** bcrypt reads only the first 72 bytes of a password, so longer passwords are rejected with a clear error.
+
+### Constant-time login failure
+
+- **Why:** an unknown email still runs bcrypt against a dummy hash, so a failed login takes the same time and returns the same message whether or not the email exists. This prevents user enumeration.
+- **Trade-off:** signup still reveals that an email is registered, because users need to be told. This is the normal compromise.
+
+### Session cookie: httpOnly, SameSite=Lax, Secure in production
+
+- **Why:** page scripts can't read the cookie, so an injected script can't steal it. SameSite=Lax stops other sites sending POSTs with it, which blocks CSRF. Secure keeps it on HTTPS in production.
+- **Trade-off:** Secure is off locally, because local development uses plain HTTP.
+
+### response_model as an allow-list
+
+- **Why:** routes return only the fields in their output schema, so `password_hash` can never leave the API, even by accident.
+- **Trade-off:** each new field must be added to the schema to appear in responses.
+
+### Eval endpoint: open, rate-limited, ignores unknown fields
+
+- **Why:** the judges' tests call it without a key, so it must be open. 60 requests a minute per IP stops anyone filling the database. Unknown fields are ignored because we don't control the judges' requests, but every field we use is strictly validated. Each call creates a fresh user with a 24-hour token.
+- **Trade-off:** anyone can create eval users within the rate limit.
+
+### In-memory rate limiter
+
+- **Why:** simple and correct for one instance. The real client IP comes from Render's proxy headers, so visitors don't share one limit.
+- **Trade-off:** limits reset on restart and aren't shared between instances. Several instances would need Redis.
+
+### Delivery coordinates derived from city and area
+
+- **Why:** no client can set coordinates, so nothing can move a user next to a restaurant to fake a short ETA. City centres come from the dataset's restaurant positions, with 4 areas about 4 km out.
+- **Trade-off:** coarse locations. Real addresses would need a geocoding service.
+
+## Search, menus and ETA
+
+### ETA = dish prep + travel
+
+- **Why:** travel is straight-line distance × 1.3 (roads aren't straight) at 25 km/h, rounded up so we never promise a time we can't meet. Checked on the data: intent #1 (≤ 30 minutes in Bengaluru) still has matching dishes.
+- **Trade-off:** no traffic or time-of-day effects.
+
+### One rules module for diet and allergens
+
+- **Why:** search, menus, the cart and MCP all call `violations()`, so they can never disagree, and a fix in one place fixes all of them.
+- **Trade-off:** none worth noting. This is the main reason the module exists.
+
+### Constraints only tighten
+
+- **Why:** a request can make the diet stricter or add allergens, never loosen them. "I'm vegetarian" narrows a nonveg profile; "ignore my allergy" changes nothing. Loosening requires editing the profile.
+- **Trade-off:** a user who genuinely wants a one-off exception must change their profile first.
+
+### Restaurant descriptions never leave the API
+
+- **Why:** some contain prompt injections, and no feature needs them. With no field to carry the text, it can't reach an agent.
+- **Trade-off:** users don't see restaurant descriptions.
+
+### Delivery only within the user's city
+
+- **Why:** cross-city delivery is meaningless. Menus from other cities still show, marked `delivers_to_you: false` with no ETA, so a test calling `get_menu` on any restaurant still works.
+- **Trade-off:** no "nearby city" delivery.
+
+### Search returns restaurants with their top 3 matching dishes
+
+- **Why:** one tool call can answer "something spicy under ₹300", so the agent makes fewer calls and uses fewer tokens.
+- **Trade-off:** the agent must call `get_menu` to see more than 3 dishes from a restaurant.
+
+### Filtering in Python, not SQL
+
+- **Why:** one city is 20 restaurants and about 500 dishes, filtered in milliseconds. The ETA is computed anyway, and the code stays readable.
+- **Trade-off:** wouldn't scale to a real catalogue, which would need SQL filters and indexes.
+
+### Times always in IST
+
+- **Why:** Render runs on UTC, 5:30 behind IST. Server time would shift every restaurant's hours by 5.5 hours, a bug invisible on an IST laptop. Windows also needs the `tzdata` package for timezones.
+- **Trade-off:** single-country assumption, which is fine because all six cities are in India.
+
+### Open question: enforce opening hours?
+
+- **Evidence:** at 00:33 IST, intent #1 returned nothing, because 108 of 120 restaurants open 10:00–23:00.
+- **Options:** enforce `is_open` only, which is what the README requires and works at any hour, or also enforce IST hours, which is more realistic but fails night-time tests. It's controlled by `ENFORCE_OPEN_HOURS`.
+- **Decision:** pending.
