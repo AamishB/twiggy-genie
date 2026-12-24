@@ -1,10 +1,12 @@
 import uuid
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.db.models import User
-from app.db.session import engine
+from app.db.session import engine, get_db
+from app.main import create_app
 
 
 @pytest.fixture
@@ -26,7 +28,7 @@ def db():
 def make_user(db):
     def _make(**overrides) -> User:
         fields = {
-            "email": f"user-{uuid.uuid4().hex[:8]}@test.local",
+            "email": f"user-{uuid.uuid4().hex[:8]}@example.com",
             "password_hash": "not-used",
             "name": "Test User",
             "diet": "veg",
@@ -40,3 +42,11 @@ def make_user(db):
         return user
 
     return _make
+
+@pytest.fixture
+def client(db):
+    """An HTTP client whose requests use the rolled-back test session."""
+    app = create_app()
+    app.dependency_overrides[get_db] = lambda: db
+    with TestClient(app) as test_client:
+        yield test_client
