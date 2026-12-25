@@ -1,3 +1,6 @@
+import uuid
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 from app.core.domain import Allergen, City, Diet
@@ -82,3 +85,45 @@ class CartOut(BaseModel):
     eta_minutes: int | None
     problems: list[str]  # cart-level, e.g. ["RESTAURANT_CLOSED"]
     ready_to_order: bool
+    
+class DeliveryTo(BaseModel):
+    city: str
+    area: str
+    address_line: str | None
+
+
+class OrderPreview(BaseModel):
+    cart: CartOut
+    total: int
+    delivery_to: DeliveryTo
+    confirmation_id: str
+    expires_at: datetime
+    requires_high_value_confirmation: bool
+    warnings: list[str]
+
+
+class OrderItemOut(BaseModel):
+    dish_id: str
+    name: str
+    price: int
+    quantity: int
+
+
+class TimelineStep(BaseModel):
+    status: str
+    at: datetime
+    reached: bool
+
+
+class OrderOut(BaseModel):
+    id: uuid.UUID
+    restaurant_id: str
+    restaurant_name: str
+    items: list[OrderItemOut]
+    total: int
+    status: str
+    placed_at: datetime
+    eta_minutes: int
+    arrives_at: datetime  # real clock time, at simulation speed
+    cancellable: bool
+    timeline: list[TimelineStep]
