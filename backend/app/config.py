@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     environment: str = "dev"
     database_url: str
     enforce_open_hours: bool = True
+    simulation_speed: float = 10.0  # 1 real minute = this many simulated minutes
 
     @property
     def sqlalchemy_url(self) -> str:

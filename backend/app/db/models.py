@@ -147,3 +147,62 @@ class CartItem(Base):
     dish: Mapped[Dish] = relationship()
 
     __table_args__ = (CheckConstraint("quantity BETWEEN 1 AND 20", name="quantity_range"),)
+    
+class Confirmation(Base):
+    """Issued by preview_order; place_order must present it. Single use, short-lived."""
+
+    __tablename__ = "confirmations"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    cart_hash: Mapped[str] = mapped_column(String(64))
+    total: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Order(Base):
+    __tablename__ = "orders"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id"))
+    total: Mapped[int] = mapped_column(Integer)
+    prep_minutes: Mapped[int] = mapped_column(Integer)
+    travel_minutes: Mapped[int] = mapped_column(Integer)
+    delivery_city: Mapped[str] = mapped_column(String(40))
+    delivery_area: Mapped[str] = mapped_column(String(20))
+    address_line: Mapped[str | None] = mapped_column(String(200))
+    placed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    restaurant: Mapped[Restaurant] = relationship()
+    items: Mapped[list["OrderItem"]] = relationship(
+        back_populates="order", cascade="all, delete-orphan"
+    )
+
+    __table_args__ = (
+        CheckConstraint("total > 0", name="total_positive"),
+        CheckConstraint("prep_minutes > 0 AND travel_minutes >= 0", name="times_valid"),
+    )
+
+
+class OrderItem(Base):
+    __tablename__ = "order_items"
+
+    order_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("orders.id", ondelete="CASCADE"), primary_key=True
+    )
+    dish_id: Mapped[str] = mapped_column(ForeignKey("dishes.id"), primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))  # copied at purchase
+    price: Mapped[int] = mapped_column(Integer)  # copied at purchase
+    quantity: Mapped[int] = mapped_column(SmallInteger)
+
+    order: Mapped[Order] = relationship(back_populates="items")
+
+    __table_args__ = (CheckConstraint("quantity BETWEEN 1 AND 20", name="quantity_range"),)
