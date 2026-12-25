@@ -66,3 +66,19 @@ class MenuOut(BaseModel):
     dishes: list[DishOut]
     hidden_count: int
     hidden_reasons: dict[str, int]  # e.g. {"diet": 6, "allergen": 3}
+    
+class CartLine(BaseModel):
+    dish: DishOut
+    quantity: int
+    line_total: int
+    problems: list[str]  # e.g. ["ALLERGEN_BLOCKED"]; empty means fine
+
+
+class CartOut(BaseModel):
+    restaurant: RestaurantSummary | None
+    lines: list[CartLine]
+    item_count: int
+    subtotal: int
+    eta_minutes: int | None
+    problems: list[str]  # cart-level, e.g. ["RESTAURANT_CLOSED"]
+    ready_to_order: bool

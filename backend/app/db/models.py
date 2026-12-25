@@ -133,3 +133,17 @@ class AuthToken(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (CheckConstraint("kind IN ('session', 'mcp')", name="kind"),)
+    
+class CartItem(Base):
+    __tablename__ = "cart_items"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    dish_id: Mapped[str] = mapped_column(ForeignKey("dishes.id"), primary_key=True)
+    quantity: Mapped[int] = mapped_column(SmallInteger)
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    dish: Mapped[Dish] = relationship()
+
+    __table_args__ = (CheckConstraint("quantity BETWEEN 1 AND 20", name="quantity_range"),)
