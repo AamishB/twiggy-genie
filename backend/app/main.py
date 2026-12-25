@@ -3,6 +3,7 @@ from fastapi.responses import JSONResponse
 
 from app.api import auth, catalogue, eval
 from app.api import cart as cart_api
+from app.api import orders as orders_api
 from app.config import get_settings
 from app.core.errors import TwiggyError
 
@@ -26,6 +27,7 @@ def create_app() -> FastAPI:
 
     app.include_router(catalogue.router)
     app.include_router(cart_api.router)
+    app.include_router(orders_api.router)
     return app
 
 
