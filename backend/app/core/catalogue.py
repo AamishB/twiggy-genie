@@ -19,7 +19,7 @@ from app.core.schemas import (
 from app.db.models import Dish, Restaurant, User
 
 
-def _summary(user: User, restaurant: Restaurant, now: datetime | None) -> RestaurantSummary:
+def restaurant_summary(user: User, restaurant: Restaurant, now: datetime | None) -> RestaurantSummary:
     distance = haversine_km(area_coordinates(user.city, user.area), (restaurant.lat, restaurant.lng))
     return RestaurantSummary(
         id=restaurant.id,
@@ -35,7 +35,7 @@ def _summary(user: User, restaurant: Restaurant, now: datetime | None) -> Restau
     )
 
 
-def _dish_out(dish: Dish, summary: RestaurantSummary) -> DishOut:
+def dish_out(dish: Dish, summary: RestaurantSummary) -> DishOut:
     eta = delivery_eta(dish.prep_minutes, summary.distance_km) if summary.delivers_to_you else None
     return DishOut(
         id=dish.id,
@@ -67,7 +67,7 @@ def search_restaurants(
 
     results: list[RestaurantResult] = []
     for restaurant in restaurants:
-        summary = _summary(user, restaurant, now)
+        summary = restaurant_summary(user, restaurant, now)
         if not summary.open_now and not filters.include_closed:
             continue
         if filters.cuisine and restaurant.cuisine.lower() != filters.cuisine.lower():
@@ -87,7 +87,7 @@ def search_restaurants(
                 continue
             if filters.query and not _matches_query(filters.query, dish, restaurant):
                 continue
-            out = _dish_out(dish, summary)
+            out = dish_out(dish, summary)
             if filters.max_eta_minutes is not None and (
                 out.eta_minutes is None or out.eta_minutes > filters.max_eta_minutes
             ):
@@ -122,7 +122,7 @@ def get_menu(db: Session, user: User, restaurant_id: str, now: datetime | None =
         raise NotFound("RESTAURANT_NOT_FOUND", f"No restaurant with id {restaurant_id}")
 
     constraints = effective_constraints(user)
-    summary = _summary(user, restaurant, now)
+    summary = restaurant_summary(user, restaurant, now)
     shown: list[DishOut] = []
     hidden: dict[str, int] = {}
     for dish in sorted(restaurant.dishes, key=lambda d: (-d.rating, d.price)):
@@ -131,7 +131,7 @@ def get_menu(db: Session, user: User, restaurant_id: str, now: datetime | None =
             for reason in reasons:
                 hidden[reason] = hidden.get(reason, 0) + 1
         else:
-            shown.append(_dish_out(dish, summary))
+            shown.append(dish_out(dish, summary))
 
     return MenuOut(
         restaurant=summary,
