@@ -1,5 +1,7 @@
 from datetime import timedelta
 
+from sqlalchemy import select
+
 from app.core.auth import issue_token, resolve_token, revoke_token
 from app.core.security import hash_token
 from app.db.models import AuthToken
@@ -13,8 +15,8 @@ def test_valid_token_resolves_to_its_user(db, make_user):
 
 def test_plain_token_is_never_stored(db, make_user):
     token = issue_token(db, make_user(), "mcp", timedelta(hours=1))
-    stored = db.query(AuthToken).one()
-    assert stored.token_hash == hash_token(token)
+    stored = db.scalar(select(AuthToken).where(AuthToken.token_hash == hash_token(token)))
+    assert stored is not None
     assert token not in stored.token_hash
 
 
