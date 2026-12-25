@@ -2,9 +2,10 @@ import uuid
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import User
+from app.db.models import Dish, Restaurant, User
 from app.db.session import engine, get_db
 from app.main import create_app
 
@@ -50,3 +51,17 @@ def client(db):
     app.dependency_overrides[get_db] = lambda: db
     with TestClient(app) as test_client:
         yield test_client
+        
+@pytest.fixture
+def find_dish(db):
+    """First dish matching the conditions, from a normal-hours open restaurant unless told otherwise."""
+
+    def _find(*conditions, city="Bengaluru", open_restaurant=True) -> Dish:
+        query = select(Dish).join(Restaurant).where(Restaurant.city == city, *conditions)
+        if open_restaurant:
+            query = query.where(Restaurant.is_open.is_(True), Restaurant.open_hours == "10:00-23:00")
+        dish = db.scalars(query.order_by(Dish.id).limit(1)).first()
+        assert dish is not None, "no dish matches these conditions"
+        return dish
+
+    return _find
