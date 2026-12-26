@@ -1,0 +1,93 @@
+"""Code-enforced ordering rules for Genie. No LLM involved: the model can't talk its way past these."""
+import json
+import re
+from dataclasses import asdict, dataclass
+
+YES_STARTS = {
+    "yes", "yeah", "yep", "yup", "y", "ok", "okay", "sure", "confirm", "confirmed",
+    "go", "place", "haan", "han", "ha", "ji", "theek", "thik", "correct",
+}
+CHANGE_WORDS = {
+    "but", "change", "swap", "remove", "add", "instead", "not", "no", "wait", "cancel",
+    "make", "without", "more", "less", "different", "another", "replace",
+}
+MAX_YES_WORDS = 8
+CART_CHANGING_TOOLS = {"add_to_cart", "update_cart_item"}
+
+
+def is_plain_yes(message: str) -> bool:
+    """A short, unconditional yes. 'Yes but make it two' is not a yes."""
+    words = re.sub(r"[^\w\s]", " ", message.lower()).split()
+    if not words or len(words) > MAX_YES_WORDS:
+        return False
+    if CHANGE_WORDS & set(words):
+        return False
+    return words[0] in YES_STARTS
+
+
+@dataclass
+class OrderState:
+    """Per-conversation memory the gate relies on. Saved with the conversation."""
+
+    turn: int = 0
+    pending_confirmation_id: str | None = None
+    pending_total: int | None = None
+    preview_turn: int | None = None
+    high_value_asked_turn: int | None = None
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict | None) -> "OrderState":
+        return cls(**(data or {}))
+
+
+@dataclass
+class Decision:
+    allowed: bool
+    arguments: dict
+    reason: str = ""
+
+
+def check_place_order(state: OrderState, user_message: str, arguments: dict) -> Decision:
+    if state.pending_confirmation_id is None or state.preview_turn is None:
+        return Decision(False, arguments, "No preview has been shown. Call preview_order and show it to the user first.")
+    if state.preview_turn >= state.turn:
+        return Decision(False, arguments, "The user hasn't seen this preview yet. Show it and ask them to reply yes.")
+    if not is_plain_yes(user_message):
+        return Decision(False, arguments, "The user hasn't clearly said yes. Ask them to confirm the preview.")
+
+    high_value_ok = state.high_value_asked_turn is not None and state.high_value_asked_turn < state.turn
+    return Decision(
+        True,
+        {
+            "confirmation_id": state.pending_confirmation_id,  # ours, never the model's
+            "confirm_high_value": bool(arguments.get("confirm_high_value")) and high_value_ok,
+        },
+    )
+
+
+def error_code(text: str) -> str | None:
+    try:
+        return json.loads(text).get("code")
+    except (ValueError, AttributeError):
+        return None
+
+
+def after_tool(state: OrderState, name: str, ok: bool, structured: dict | None, text: str) -> None:
+    """Update the gate's memory from what a tool just did."""
+    if name == "preview_order" and ok and structured:
+        state.pending_confirmation_id = structured["confirmation_id"]
+        state.pending_total = structured["total"]
+        state.preview_turn = state.turn
+        state.high_value_asked_turn = None
+    elif name == "place_order":
+        if ok:
+            state.pending_confirmation_id = state.pending_total = state.preview_turn = None
+            state.high_value_asked_turn = None
+        elif error_code(text) == "HIGH_VALUE_NEEDS_CONFIRMATION":
+            state.high_value_asked_turn = state.turn
+    elif name in CART_CHANGING_TOOLS and ok:
+        state.pending_confirmation_id = state.pending_total = state.preview_turn = None
+        state.high_value_asked_turn = None

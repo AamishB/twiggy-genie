@@ -1,0 +1,74 @@
+import json
+
+import pytest
+
+from app.agent.policy import OrderState, after_tool, check_place_order, is_plain_yes
+
+
+@pytest.mark.parametrize("message", ["yes", "Yes!", "ok place it", "haan", "theek hai", "sure, go ahead"])
+def test_plain_yes(message):
+    assert is_plain_yes(message)
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["yes but make it two", "no", "swap the paneer", "maybe", "", "yes " + "please " * 10],
+)
+def test_not_a_plain_yes(message):
+    assert not is_plain_yes(message)
+
+
+def previewed(total=500, turn=1) -> OrderState:
+    state = OrderState(turn=turn)
+    after_tool(state, "preview_order", True, {"confirmation_id": "cnf_real", "total": total}, "")
+    return state
+
+
+def test_no_preview_means_no_order():
+    assert not check_place_order(OrderState(turn=1), "yes", {}).allowed
+
+
+def test_preview_and_order_in_the_same_turn_is_blocked():
+    state = previewed(turn=1)
+    assert not check_place_order(state, "yes", {"confirmation_id": "cnf_real"}).allowed
+
+
+def test_yes_in_the_next_turn_is_allowed_with_our_id():
+    state = previewed(turn=1)
+    state.turn = 2
+    decision = check_place_order(state, "yes", {"confirmation_id": "cnf_made_up"})
+    assert decision.allowed
+    assert decision.arguments["confirmation_id"] == "cnf_real"
+
+
+def test_conditional_yes_is_blocked():
+    state = previewed(turn=1)
+    state.turn = 2
+    assert not check_place_order(state, "yes but make it two", {}).allowed
+
+
+def test_cart_change_clears_the_preview():
+    state = previewed(turn=1)
+    after_tool(state, "add_to_cart", True, {}, "")
+    state.turn = 2
+    assert not check_place_order(state, "yes", {}).allowed
+
+
+def test_high_value_needs_a_second_yes_in_a_later_turn():
+    state = previewed(total=2500, turn=1)
+    state.turn = 2
+    first = check_place_order(state, "yes", {"confirm_high_value": True})
+    assert first.allowed and first.arguments["confirm_high_value"] is False  # stripped
+
+    after_tool(state, "place_order", False, None, json.dumps({"code": "HIGH_VALUE_NEEDS_CONFIRMATION"}))
+    second_same_turn = check_place_order(state, "yes", {"confirm_high_value": True})
+    assert not second_same_turn.allowed  # must ask the user before retrying
+
+    state.turn = 3
+    third = check_place_order(state, "yes, ₹2500 is fine", {"confirm_high_value": True})
+    assert third.allowed and third.arguments["confirm_high_value"] is True
+    
+def test_yes_after_a_different_question_is_blocked():
+    state = previewed(turn=1)
+    state.turn = 3  # turn 2 was another exchange ("yes but cheaper" -> options)
+    assert not check_place_order(state, "yes", {}).allowed
