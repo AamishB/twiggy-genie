@@ -43,9 +43,9 @@ def create_app(session_factory: Callable[[], Any] = SessionLocal) -> FastAPI:
     app.include_router(catalogue.router)
     app.include_router(cart_api.router)
     app.include_router(orders_api.router)
+    app.include_router(chat_api.router)
 
     app.mount("/", mcp_app)  # must be last: it matches every path not handled above
-    app.include_router(chat_api.router)
     return app
 
 

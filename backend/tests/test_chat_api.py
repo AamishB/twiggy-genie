@@ -12,6 +12,7 @@ def test_unknown_conversation_is_404(client):
     })
     response = client.post("/api/chat", json={"message": "hi", "conversation_id": str(uuid.uuid4())})
     assert response.status_code == 404
+    assert response.json()["error"]["code"] == "CONVERSATION_NOT_FOUND"
 
 
 def test_latest_is_empty_for_a_new_user(client):
