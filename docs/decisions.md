@@ -185,3 +185,120 @@ Each entry: what we chose, why, and what we gave up.
 - **Evidence:** at 00:33 IST, intent #1 returned nothing, because 108 of 120 restaurants open 10:00–23:00.
 - **Options:** enforce `is_open` only, which is what the README requires and works at any hour, or also enforce IST hours, which is more realistic but fails night-time tests. It's controlled by `ENFORCE_OPEN_HOURS`.
 - **Decision:** pending.
+
+## Cart and guardrails
+
+### One cart per user, from one restaurant
+
+- **Why:** one kitchen and one delivery, as in real food apps; adding from another restaurant needs replace_cart.
+- **Trade-off:** no mixed or group carts.
+
+### One guardrail gate for every cart change
+
+- **Why:** add and update both call check_dish (exists, allergen, diet, delivery city, open), so no path can skip it.
+- **Trade-off:** every new cart operation must remember to use it.
+
+### Re-check the cart against the current profile
+
+- **Why:** a check is only true when it runs (time of check to time of use). A new allergy must flag existing lines.
+- **Trade-off:** a slightly heavier cart view.
+
+## Orders
+
+### Confirmation id bound to the cart
+
+- **Why:** random, single-use, 10 minutes, tied to the user and a fingerprint of dishes, quantities and prices. Proven by experiment: without the fingerprint, a user who previewed 1 dish would be charged for 2.
+- **Trade-off:** any cart change means a new preview.
+
+### Lock the confirmation row
+
+- **Why:** two simultaneous place_order calls can't both use one confirmation.
+- **Trade-off:** none in practice.
+
+### Status calculated, not stored
+
+- **Why:** background jobs stop on every Render deploy; the clock never does. Only cancellation is stored.
+- **Trade-off:** can't model random real-world delays.
+
+### Simulator at 10× speed
+
+- **Why:** a full lifecycle is visible in about 3 minutes.
+- **Trade-off:** the "arrives at" time is demo time; the UI says so.
+
+### Opening hours not enforced in production
+
+- **Evidence:** at 00:33 IST, intent #1 returned nothing, because 108 of 120 restaurants open 10:00–23:00. Evals must be reproducible at any hour, and the README only requires is_open.
+- **Trade-off:** less realistic. ENFORCE_OPEN_HOURS=true switches it back on.
+
+## MCP
+
+### Own bearer middleware instead of the SDK's OAuth
+
+- **Why:** we issue our own tokens, and the brief asks for a bearer token per user. One auth path for web and MCP.
+- **Trade-off:** clients expecting OAuth discovery must be given a token.
+
+### Identity only from the token
+
+- **Why:** no tool takes a user id, so neither an agent nor an injection can act as someone else.
+- **Trade-off:** none.
+
+### Business errors as tool errors with codes
+
+- **Why:** agents react to codes such as ALLERGEN_BLOCKED; the message tells them exactly what to do next.
+- **Trade-off:** error messages are part of the API and must be kept accurate.
+
+## Genie
+
+### Genie uses our own MCP over HTTP
+
+- **Why:** the same tools and guardrails as any client; no shortcuts.
+- **Trade-off:** one extra local hop per tool call.
+
+### The confirmation gate in code
+
+- **Why:** the model invented a confirmation id (CONF-83921) and could say yes on the user's behalf. The gate accepts only a plain yes in the turn right after the preview and uses its own stored id.
+- **Trade-off:** a user who answers something else must see the preview again.
+
+### Reasoning off
+
+- **Why:** GLM 5.4 spent its whole 700-token output on hidden reasoning and replied with nothing.
+- **Trade-off:** possibly weaker on very complex requests; evals show it isn't needed here.
+
+### Model: GLM 5.4
+
+- **Why:** 5/5 vs GPT-5.4 Mini's 4/5 on the same intents (Mini missed the ₹2,000 rule), and faster per turn.
+- **Trade-off:** about 3× Mini's cost per intent ($0.014 vs $0.005).
+
+## Evals
+
+### Scripted user; safety judged from the dataset
+
+- **Why:** deterministic and free; ground truth instead of an LLM's opinion.
+- **Trade-off:** two checks are heuristics, labelled as such in the report.
+
+### Stated price limit moved into code
+
+- **Evidence:** #34 ordered ₹272 for "a dessert under 150" after a vague "go with your best suggestion". Held-out intents #27 and #34 caught what tuning on #20 alone would have missed.
+- **Trade-off:** the user must name a higher amount to go above their own limit.
+
+## Frontend and extras
+
+### One URL
+
+- **Why:** FastAPI serves the built React app: no CORS, cookies just work, one deploy.
+- **Trade-off:** no CDN for static files.
+
+### Budget confirmation in the server
+
+- **Why:** hidden tests use their own agent; a warning depends on their prompt, a refusal doesn't.
+- **Trade-off:** one extra confirmation for orders above the user's budget.
+
+### Voice in the browser
+
+- **Why:** no server cost. Diagnosed carefully: the microphone recorded, but Chrome's speech service was aborted on one network; it worked on a phone.
+- **Trade-off:** depends on Google's speech service being reachable.
+
+### Known risk: cross-city test dishes
+
+- **Why:** the brief's tests use D0001 (Bengaluru). If a test user is in another city, delivery-area rules refuse it. Kept, because cross-city delivery is wrong.
+- **Trade-off:** a possible hidden-test failure, accepted deliberately.
