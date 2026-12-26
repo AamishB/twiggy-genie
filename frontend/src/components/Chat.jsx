@@ -143,8 +143,27 @@ export default function Chat({ onCartChanged, onOrderPlaced, onPose }) {
     }
   }
 
+  function newChat() {
+    if (busy) return;
+    stopSpeaking();
+    setMessages([]);
+    setConversationId(null); // the next message starts a new conversation on the server
+    setError("");
+    onPose("welcome");
+  }
+
   return (
     <section className="chat paper">
+      <div className="chat-head">
+        <button
+          type="button"
+          className="btn-ghost small"
+          onClick={newChat}
+          disabled={busy || messages.length === 0}
+        >
+          New chat
+        </button>
+      </div>
       <div className="messages">
         {messages.length === 0 && (
           <div className="empty">
