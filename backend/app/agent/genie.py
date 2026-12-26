@@ -68,6 +68,10 @@ class Genie:
             arguments = json.loads(call["arguments"] or "{}")
         except json.JSONDecodeError:
             return False, json.dumps({"code": "INVALID_ARGUMENTS", "message": "Arguments were not valid JSON."})
+        
+        if name == "search_restaurants" and state.price_cap:
+            requested = arguments.get("max_price") or state.price_cap
+            arguments["max_price"] = min(requested, state.price_cap)
 
         if name == "place_order":
             decision = policy.check_place_order(state, user_message, arguments)
@@ -90,6 +94,7 @@ class Genie:
         """Run one user message to completion, yielding events as they happen."""
         started = time.perf_counter()
         state.turn += 1
+        policy.note_user_message(state, user_message)
         user_entry = {"role": "user", "content": user_message}
         messages = [{"role": "system", "content": system_prompt(self.profile)}, *_compact_history(history), user_entry]
         stats.messages.append(user_entry)
