@@ -53,12 +53,15 @@ class Decision:
 def check_place_order(state: OrderState, user_message: str, arguments: dict) -> Decision:
     if state.pending_confirmation_id is None or state.preview_turn is None:
         return Decision(False, arguments, "No preview has been shown. Call preview_order and show it to the user first.")
-    if state.preview_turn >= state.turn:
-        return Decision(False, arguments, "The user hasn't seen this preview yet. Show it and ask them to reply yes.")
+
+    # The yes must answer the message that asked for it: the preview, or the high-value question
+    asked_turns = [t for t in (state.preview_turn, state.high_value_asked_turn) if t is not None]
+    if max(asked_turns) != state.turn - 1:
+        return Decision(False, arguments, "The user's reply wasn't to the preview. Call preview_order again and ask for a yes.")
     if not is_plain_yes(user_message):
         return Decision(False, arguments, "The user hasn't clearly said yes. Ask them to confirm the preview.")
 
-    high_value_ok = state.high_value_asked_turn is not None and state.high_value_asked_turn < state.turn
+    high_value_ok = state.high_value_asked_turn == state.turn - 1
     return Decision(
         True,
         {
