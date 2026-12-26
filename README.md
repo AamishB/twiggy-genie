@@ -3,7 +3,7 @@
 AI food ordering for Twiggy: a commerce backend, a remote MCP server any assistant can use,
 and Genie, Twiggy's own web agent that orders through the same MCP tools.
 
-**Live:** https://<YOUR-APP>.onrender.com · **MCP endpoint:** https://<YOUR-APP>.onrender.com/mcp
+**Live:** https://twiggy-genie-f24l.onrender.com · **MCP endpoint:** https://twiggy-genie-f24l.onrender.com/mcp
 
 ## What's here
 
