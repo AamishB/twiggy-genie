@@ -1,28 +1,44 @@
 import { useRef, useState } from "react";
 import { canListen, listen } from "../speech";
 
-export default function VoiceButton({ onTranscript, disabled }) {
+const MESSAGES = {
+  "not-allowed":
+    "Microphone access is blocked. Allow it from the padlock in the address bar.",
+  "service-not-allowed": "This browser doesn't allow speech recognition here.",
+  "audio-capture": "No microphone was found. Check your sound input settings.",
+  network:
+    "Voice needs Google's speech service, which seems blocked on this network.",
+  aborted:
+    "Voice input stopped unexpectedly. Your network or browser may be blocking Google's speech service.",
+};
+
+export default function VoiceButton({ onTranscript, disabled, onError }) {
   const [listening, setListening] = useState(false);
-  const [error, setError] = useState("");
   const stopRef = useRef(null);
+  const stoppedByUser = useRef(false);
 
   if (!canListen) return null; // unsupported browser: no button at all
 
   function toggle() {
     if (listening) {
+      stoppedByUser.current = true;
       stopRef.current?.();
       return;
     }
-    setError("");
+    stoppedByUser.current = false;
+    onError?.("");
     setListening(true);
     stopRef.current = listen({
       onResult: onTranscript,
       onEnd: () => setListening(false),
       onError: (code) => {
         setListening(false);
-        if (code === "not-allowed") setError("Microphone access is blocked");
-        else if (code !== "aborted" && code !== "no-speech")
-          setError("Didn't catch that, try again");
+        if (
+          code === "no-speech" ||
+          (code === "aborted" && stoppedByUser.current)
+        )
+          return;
+        onError?.(MESSAGES[code] || `Voice input failed (${code}).`);
       },
     });
   }
@@ -33,9 +49,7 @@ export default function VoiceButton({ onTranscript, disabled }) {
       className={`mic ${listening ? "on" : ""}`}
       onClick={toggle}
       disabled={disabled}
-      title={
-        error || (listening ? "Listening… tap to stop" : "Speak your order")
-      }
+      title={listening ? "Listening… tap to stop" : "Speak your order"}
       aria-label={listening ? "Stop listening" : "Speak your order"}
     >
       <img
