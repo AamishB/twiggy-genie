@@ -14,7 +14,7 @@ from sqlalchemy import (
     Uuid,
     func,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -206,3 +206,17 @@ class OrderItem(Base):
     order: Mapped[Order] = relationship(back_populates="items")
 
     __table_args__ = (CheckConstraint("quantity BETWEEN 1 AND 20", name="quantity_range"),)
+    
+class Conversation(Base):
+    __tablename__ = "conversations"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    turns: Mapped[list] = mapped_column(JSONB, default=list)  # list of turns; each a list of messages
+    state: Mapped[dict] = mapped_column(JSONB, default=dict)  # the gate's OrderState
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )   

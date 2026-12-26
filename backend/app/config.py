@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     llm_max_steps: int = 8  # tool rounds per user message
     llm_max_tokens: int = 700  # longest reply
     llm_reasoning: dict = {"enabled": True}  # OpenRouter "reasoning" setting
+    port: int = 8000  # Render sets PORT
 
     @property
     def sqlalchemy_url(self) -> str:
@@ -29,6 +30,11 @@ class Settings(BaseSettings):
             if url.startswith(prefix):
                 return "postgresql+psycopg://" + url[len(prefix):]
         return url
+
+    @property
+    def mcp_internal_url(self) -> str:
+        """Genie reaches the MCP server inside the same container."""
+        return f"http://127.0.0.1:{self.port}/mcp"
 
 
 @lru_cache
