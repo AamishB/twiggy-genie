@@ -1,5 +1,4 @@
 """Code-enforced ordering rules for Genie. No LLM involved: the model can't talk its way past these."""
-import json
 import re
 from dataclasses import asdict, dataclass
 
@@ -109,11 +108,13 @@ def check_place_order(state: OrderState, user_message: str, arguments: dict) -> 
     )
 
 
+CODE_PATTERN = re.compile(r'"code"\s*:\s*"([A-Z_]+)"')
+
+
 def error_code(text: str) -> str | None:
-    try:
-        return json.loads(text).get("code")
-    except (ValueError, AttributeError):
-        return None
+    """The error code in a tool's error text, even with the SDK's 'Error executing tool ...: ' prefix."""
+    match = CODE_PATTERN.search(text or "")
+    return match.group(1) if match else None
 
 
 def after_tool(state: OrderState, name: str, ok: bool, structured: dict | None, text: str) -> None:

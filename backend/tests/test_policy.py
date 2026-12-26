@@ -6,6 +6,7 @@ from app.agent.policy import (
     OrderState,
     after_tool,
     check_place_order,
+    error_code,
     extract_price_cap,
     is_plain_yes,
 )
@@ -116,3 +117,24 @@ def test_over_budget_flag_needs_a_yes_after_the_server_asked():
     state.turn = 3
     third = check_place_order(state, "yes", {"confirm_over_budget": True})
     assert third.allowed and third.arguments["confirm_over_budget"] is True
+    
+# Exactly what the MCP SDK returned, captured from the server log
+REAL_SDK_ERROR = (
+    'Error executing tool place_order: {"code": "OVER_BUDGET_NEEDS_CONFIRMATION", '
+    '"message": "The total is \\u20b91086, above the user\'s budget of \\u20b9500.", '
+    '"details": {"total": 1086, "budget": 500}}'
+)
+
+
+def test_error_code_found_in_the_real_sdk_error():
+    assert error_code(REAL_SDK_ERROR) == "OVER_BUDGET_NEEDS_CONFIRMATION"
+    assert error_code("plain text, no code") is None
+
+
+def test_amount_question_recorded_from_the_real_sdk_error():
+    state = previewed(total=1086, turn=1)
+    state.turn = 2
+    after_tool(state, "place_order", False, None, REAL_SDK_ERROR)
+    assert state.high_value_asked_turn == 2
+    state.turn = 3
+    assert check_place_order(state, "haa confirm hai", {}).allowed
