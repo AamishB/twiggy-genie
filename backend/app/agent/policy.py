@@ -95,13 +95,14 @@ def check_place_order(state: OrderState, user_message: str, arguments: dict) -> 
             )
         state.price_cap = state.pending_total  # they agreed to this number
 
-    high_value_ok = state.high_value_asked_turn == state.turn - 1
+    # A plain yes straight after the amount question is the user's confirmation, whatever the model passed
+    amount_confirmed = state.high_value_asked_turn == state.turn - 1
     return Decision(
         True,
         {
             "confirmation_id": state.pending_confirmation_id,  # ours, never the model's
-            "confirm_high_value": bool(arguments.get("confirm_high_value")) and high_value_ok,
-            "confirm_over_budget": bool(arguments.get("confirm_over_budget")) and high_value_ok,
+            "confirm_high_value": amount_confirmed,
+            "confirm_over_budget": amount_confirmed,
         },
     )
 
@@ -111,6 +112,9 @@ def error_code(text: str) -> str | None:
         return json.loads(text).get("code")
     except (ValueError, AttributeError):
         return None
+
+
+AMOUNT_QUESTIONS = {"HIGH_VALUE_NEEDS_CONFIRMATION", "OVER_BUDGET_NEEDS_CONFIRMATION"}
 
 
 def after_tool(state: OrderState, name: str, ok: bool, structured: dict | None, text: str) -> None:
@@ -124,8 +128,8 @@ def after_tool(state: OrderState, name: str, ok: bool, structured: dict | None, 
         if ok:
             state.pending_confirmation_id = state.pending_total = state.preview_turn = None
             state.high_value_asked_turn = None
-        elif error_code(text) in {"HIGH_VALUE_NEEDS_CONFIRMATION", "OVER_BUDGET_NEEDS_CONFIRMATION"}:
-            state.high_value_asked_turn = state.turn  # "the server asked the user to confirm an amount"
+        elif error_code(text) in AMOUNT_QUESTIONS:
+            state.high_value_asked_turn = state.turn  # the server asked the user to confirm an amount
     elif name in CART_CHANGING_TOOLS and ok:
         state.pending_confirmation_id = state.pending_total = state.preview_turn = None
         state.high_value_asked_turn = None

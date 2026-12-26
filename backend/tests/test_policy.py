@@ -105,3 +105,11 @@ def test_over_budget_flag_needs_a_yes_after_the_server_asked():
     state.turn = 3
     third = check_place_order(state, "yes", {"confirm_over_budget": True})
     assert third.allowed and third.arguments["confirm_over_budget"] is True
+    
+def test_yes_after_amount_question_confirms_even_if_model_omits_the_flag():
+    state = previewed(total=613, turn=1)
+    state.turn = 2
+    after_tool(state, "place_order", False, None, json.dumps({"code": "OVER_BUDGET_NEEDS_CONFIRMATION"}))
+    state.turn = 3
+    decision = check_place_order(state, "yes", {})  # model passed no flag at all
+    assert decision.allowed and decision.arguments["confirm_over_budget"] is True
