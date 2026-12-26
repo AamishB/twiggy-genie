@@ -212,7 +212,15 @@ export default function Chat({ onCartChanged, onOrderPlaced, onPose }) {
             }
             aria-pressed={speakReplies}
           >
-            {speakReplies ? "🔊" : "🔈"}
+            <img
+              src={
+                speakReplies
+                  ? "/art/icons/icon-speaker-on.webp"
+                  : "/art/icons/icon-speaker-off.webp"
+              }
+              alt=""
+              className="icon"
+            />
           </button>
         )}
         <button type="submit" disabled={busy || !input.trim()}>

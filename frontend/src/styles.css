@@ -542,15 +542,36 @@ code {
   }
 }
 
-.mic,
-.speak {
+.composer .mic,
+.composer .speak {
   flex: none;
   width: 46px;
-  border-radius: 10px;
-  border: 1.5px solid var(--kraft-dark);
+  padding: 0;
+  display: grid;
+  place-items: center;
   background: var(--paper-2);
-  font-size: 18px;
+  border: 1.5px solid var(--kraft-dark);
+  border-radius: 10px;
+  box-shadow: none;
 }
+.composer .mic.on {
+  background: var(--terracotta);
+  border-color: var(--terracotta);
+  animation: pulse 0.8s infinite alternate;
+}
+.composer .speak.on {
+  background: #d7efe9;
+  border-color: var(--teal);
+}
+.icon {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  display: block;
+}
+.composer .mic.on .icon {
+  filter: brightness(0) invert(1);
+} /* white icon on the red "listening" button */
 .mic.on {
   background: var(--terracotta);
   color: #fff;
@@ -561,3 +582,14 @@ code {
   background: #d7efe9;
   border-color: var(--teal);
 }
+
+.icon {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  display: block;
+  margin: auto;
+}
+.mic.on .icon {
+  filter: brightness(0) invert(1);
+} /* white icon on the red "listening" button */

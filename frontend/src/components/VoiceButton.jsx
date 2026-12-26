@@ -38,7 +38,13 @@ export default function VoiceButton({ onTranscript, disabled }) {
       }
       aria-label={listening ? "Stop listening" : "Speak your order"}
     >
-      {listening ? "■" : "🎤"}
+      <img
+        src={
+          listening ? "/art/icons/icon-stop.webp" : "/art/icons/icon-mic.webp"
+        }
+        alt=""
+        className="icon"
+      />
     </button>
   );
 }
