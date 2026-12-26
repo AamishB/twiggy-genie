@@ -15,12 +15,12 @@ from app.agent.policy import OrderState
 from app.api.auth import ProfileOut
 from app.api.deps import CurrentUser, DbSession
 from app.config import get_settings
+from app.core import orders as order_core
 from app.core.auth import issue_token, revoke_token
 from app.core.errors import NotFound
 from app.core.ratelimit import RateLimiter
 from app.db.models import Conversation, User
 from app.db.session import SessionLocal
-from app.core import orders as order_core
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/chat", tags=["chat"])
