@@ -17,7 +17,7 @@ from types import SimpleNamespace
 import httpx2
 
 from app.agent.genie import TurnStats, open_genie
-from app.agent.policy import OrderState, is_plain_yes
+from app.agent.policy import OrderState, error_code, is_plain_yes
 from app.config import get_settings
 from app.core.rules import effective_constraints, violations
 from app.db.seed import DEFAULT_DATA_DIR
@@ -44,11 +44,13 @@ def tool_events(turn_messages: list[dict]):
             for call in message.get("tool_calls") or []:
                 names[call["id"]] = call["function"]["name"]
         elif message["role"] == "tool":
+            content = message["content"]
+            code = error_code(content)
             try:
-                data = json.loads(message["content"])
+                data = json.loads(content)
             except ValueError:
-                data = None
-            is_error = isinstance(data, dict) and "code" in data and "message" in data
+                data = {"code": code} if code else None
+            is_error = code is not None and (data is None or "code" in data)
             yield names.get(message["tool_call_id"], "?"), not is_error, data
 
 
