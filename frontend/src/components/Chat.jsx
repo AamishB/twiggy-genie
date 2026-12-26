@@ -182,6 +182,7 @@ export default function Chat({ onCartChanged, onOrderPlaced, onPose }) {
         {error && <div className="error">{error}</div>}
         <div ref={endRef} />
       </div>
+
       <form
         className="composer"
         onSubmit={(e) => {
@@ -189,7 +190,7 @@ export default function Chat({ onCartChanged, onOrderPlaced, onPose }) {
           send(input);
         }}
       >
-        <VoiceButton onTranscript={send} disabled={busy} />
+        {/* 1. Text field first */}
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -197,6 +198,11 @@ export default function Chat({ onCartChanged, onOrderPlaced, onPose }) {
           maxLength={1000}
           disabled={busy}
         />
+
+        {/* 2. Voice input: mic when idle, pause while listening */}
+        <VoiceButton onTranscript={send} disabled={busy} />
+
+        {/* 3. Spoken replies: speaker-off when off, speaker-on when on */}
         {canSpeak && (
           <button
             type="button"
@@ -206,10 +212,9 @@ export default function Chat({ onCartChanged, onOrderPlaced, onPose }) {
               stopSpeaking();
             }}
             title={
-              speakReplies
-                ? "Genie reads replies aloud"
-                : "Turn on spoken replies"
+              speakReplies ? "Spoken replies are on" : "Turn on spoken replies"
             }
+            aria-label="Spoken replies"
             aria-pressed={speakReplies}
           >
             <img
@@ -223,7 +228,9 @@ export default function Chat({ onCartChanged, onOrderPlaced, onPose }) {
             />
           </button>
         )}
-        <button type="submit" disabled={busy || !input.trim()}>
+
+        {/* 4. Send last */}
+        <button type="submit" className="send" disabled={busy || !input.trim()}>
           Send
         </button>
       </form>
