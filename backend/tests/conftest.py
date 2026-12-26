@@ -1,4 +1,5 @@
 import uuid
+from contextlib import nullcontext
 
 import pytest
 from fastapi.testclient import TestClient
@@ -46,8 +47,7 @@ def make_user(db):
 
 @pytest.fixture
 def client(db):
-    """An HTTP client whose requests use the rolled-back test session."""
-    app = create_app()
+    app = create_app(session_factory=lambda: nullcontext(db))
     app.dependency_overrides[get_db] = lambda: db
     with TestClient(app) as test_client:
         yield test_client
