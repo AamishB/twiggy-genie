@@ -194,13 +194,16 @@ def build_mcp(session_factory: SessionFactory) -> tuple[MCPServer, Any]:
     async def place_order(
         confirmation_id: Annotated[str, Field(description="The confirmation_id from preview_order.")],
         confirm_high_value: Annotated[bool, Field(description="True only after the user explicitly confirmed a total above ₹2,000.")] = False,
+        confirm_over_budget: Annotated[bool, Field(description="True only after the user explicitly confirmed a total above their budget.")] = False,
     ) -> OrderOut:
         """Place the order previewed with this confirmation_id. Only call after the user said yes to the
         preview. Fails if the cart changed, the confirmation expired or was used, or the total is above
-        ₹2,000 without confirm_high_value.
+        ₹2,000 or above the user's budget without the matching confirmation.
         """
         return await run(
-            lambda db, user: orders.place_order(db, user, confirmation_id, confirm_high_value)
+            lambda db, user: orders.place_order(
+                db, user, confirmation_id, confirm_high_value, confirm_over_budget
+            )
         )
 
     @mcp.tool()
