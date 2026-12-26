@@ -14,6 +14,10 @@ CHANGE_WORDS = {
 MAX_YES_WORDS = 8
 CART_CHANGING_TOOLS = {"add_to_cart", "update_cart_item"}
 
+PRICE_CAP_AFTER = re.compile(
+    r"(?:rs\.?|₹|inr)?\s*(\d{2,5})\s*(?:rs|rupees|₹)?\s*(?:ke\s+andar|tak|se\s+kam)\b",
+    re.IGNORECASE,
+)
 PRICE_CAP = re.compile(
     r"\b(?:under|below|less than|within|up ?to|max(?:imum)?|budget(?: of)?)\s*(?:rs\.?|₹|inr)?\s*(\d{2,5})\b",
     re.IGNORECASE,
@@ -21,8 +25,8 @@ PRICE_CAP = re.compile(
 
 
 def extract_price_cap(message: str) -> int | None:
-    """The price limit a user states, e.g. 'under 150' -> 150."""
-    match = PRICE_CAP.search(message)
+    """The price limit a user states: 'under 150' or, in Hinglish, '150 ke andar' -> 150."""
+    match = PRICE_CAP.search(message) or PRICE_CAP_AFTER.search(message)
     return int(match.group(1)) if match else None
 
 

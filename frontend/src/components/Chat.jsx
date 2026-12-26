@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import { api, streamChat } from "../api";
+import { canSpeak, speak, stopSpeaking } from "../speech";
+import VoiceButton from "./VoiceButton.jsx";
 
 const SUGGESTIONS = [
   "Something spicy under ₹300 in 30 minutes",
+  "Kuch halka aur veg chahiye, ₹250 ke andar",
   "A light Jain lunch",
   "Where's my order?",
 ];
@@ -51,6 +54,7 @@ export default function Chat({ onCartChanged, onOrderPlaced, onPose }) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [speakReplies, setSpeakReplies] = useState(false);
   const replyRef = useRef("");
   const endRef = useRef(null);
 
@@ -79,6 +83,7 @@ export default function Chat({ onCartChanged, onOrderPlaced, onPose }) {
   async function send(text) {
     const message = text.trim();
     if (!message || busy) return;
+    stopSpeaking();
     setInput("");
     setError("");
     setBusy(true);
@@ -133,6 +138,7 @@ export default function Chat({ onCartChanged, onOrderPlaced, onPose }) {
       if (pose === "welcome" && replyRef.current.trim().endsWith("?"))
         pose = "asking";
       onPose(pose);
+      if (speakReplies) speak(replyRef.current);
       setBusy(false);
     }
   }
@@ -183,13 +189,32 @@ export default function Chat({ onCartChanged, onOrderPlaced, onPose }) {
           send(input);
         }}
       >
+        <VoiceButton onTranscript={send} disabled={busy} />
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask Genie for food…"
+          placeholder="Ask Genie for food, or tap the mic…"
           maxLength={1000}
           disabled={busy}
         />
+        {canSpeak && (
+          <button
+            type="button"
+            className={`speak ${speakReplies ? "on" : ""}`}
+            onClick={() => {
+              setSpeakReplies(!speakReplies);
+              stopSpeaking();
+            }}
+            title={
+              speakReplies
+                ? "Genie reads replies aloud"
+                : "Turn on spoken replies"
+            }
+            aria-pressed={speakReplies}
+          >
+            {speakReplies ? "🔊" : "🔈"}
+          </button>
+        )}
         <button type="submit" disabled={busy || !input.trim()}>
           Send
         </button>
