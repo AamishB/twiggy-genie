@@ -14,6 +14,12 @@ class Settings(BaseSettings):
     enforce_open_hours: bool = True
     simulation_speed: float = 10.0  # 1 real minute = this many simulated minutes
     public_host: str | None = None  # e.g. "twiggy-genie.onrender.com"; allowed to reach /mcp
+    openrouter_api_key: str = ""
+    llm_base_url: str = "https://openrouter.ai/api/v1"
+    llm_model: str = ""
+    llm_max_steps: int = 8  # tool rounds per user message
+    llm_max_tokens: int = 700  # longest reply
+    llm_reasoning: dict = {"enabled": True}  # OpenRouter "reasoning" setting
 
     @property
     def sqlalchemy_url(self) -> str:
