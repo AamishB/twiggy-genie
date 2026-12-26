@@ -1,4 +1,5 @@
 import uuid
+
 import anyio
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
@@ -6,8 +7,8 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import CurrentUser, DbSession
 from app.core import orders
-from app.core.schemas import OrderOut, OrderPreview
 from app.core.errors import NotFound
+from app.core.schemas import OrderOut, OrderPreview
 from app.db.models import User
 from app.db.session import SessionLocal
 
