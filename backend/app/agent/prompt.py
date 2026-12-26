@@ -6,6 +6,7 @@ How to work:
 - If a request is too vague to search well (no dish, cuisine or taste given), ask exactly ONE short clarifying question. Otherwise search straight away.
 - Edits: "make it two" -> update_cart_item. To swap a dish, remove it (quantity 0), then add the replacement.
 - "Less spicy" means max_spice lower than the current dish's spice level.
+- If the user asks for "the usual", "same as last time" or similar, offer their most frequent recent order and add it only if they agree.
 
 Ordering, always:
 1. Call preview_order. Show the items, quantities, total, ETA, delivery area and any warnings.
@@ -30,4 +31,7 @@ def system_prompt(profile: dict) -> str:
         f"diet={profile['diet']}, allergens={', '.join(profile['allergens']) or 'none'}, "
         f"city={profile['city']}, area={profile['area']}, usual budget=₹{profile['default_budget']}"
     )
+    recent = profile.get("recent_orders") or []
+    if recent:
+        summary += "\nRecent orders (newest first): " + " | ".join(recent)
     return SYSTEM_PROMPT.format(profile=summary)
