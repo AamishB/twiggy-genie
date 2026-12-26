@@ -20,6 +20,7 @@ from app.core.errors import NotFound
 from app.core.ratelimit import RateLimiter
 from app.db.models import Conversation, User
 from app.db.session import SessionLocal
+from app.core import orders as order_core
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/chat", tags=["chat"])
@@ -68,6 +69,11 @@ def _start(user_id: uuid.UUID, conversation_id: uuid.UUID | None):
             db.flush()
         token = issue_token(db, user, "mcp", GENIE_TOKEN_TTL, label="genie")
         profile = ProfileOut.model_validate(user).model_dump(mode="json")
+        recent = [o for o in order_core.list_orders(db, user, limit=6) if o.status != "CANCELLED"][:3]
+        profile["recent_orders"] = [
+            ", ".join(f"{i.quantity}× {i.name} [{i.dish_id}]" for i in o.items) + f" from {o.restaurant_name} [{o.restaurant_id}]"
+            for o in recent
+        ]
         db.commit()
         return conversation.id, list(conversation.turns), dict(conversation.state), token, profile
 
