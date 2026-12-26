@@ -83,6 +83,8 @@ def test_price_cap_extracted():
     assert extract_price_cap("a dessert under 150") == 150
     assert extract_price_cap("vegetarian dinner without dairy under ₹350") == 350
     assert extract_price_cap("chicken biryani for two") is None
+    assert extract_price_cap("kuch spicy chahiye, ₹300 ke andar") == 300
+    assert extract_price_cap("200 tak ka dessert") == 200
 
 
 def test_order_over_the_stated_limit_needs_the_amount_named():
