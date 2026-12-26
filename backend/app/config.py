@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     database_url: str
     enforce_open_hours: bool = True
     simulation_speed: float = 10.0  # 1 real minute = this many simulated minutes
+    public_host: str | None = None  # e.g. "twiggy-genie.onrender.com"; allowed to reach /mcp
 
     @property
     def sqlalchemy_url(self) -> str:
