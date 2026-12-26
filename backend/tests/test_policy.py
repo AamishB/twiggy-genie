@@ -2,7 +2,13 @@ import json
 
 import pytest
 
-from app.agent.policy import OrderState, after_tool, check_place_order, is_plain_yes
+from app.agent.policy import (
+    OrderState,
+    after_tool,
+    check_place_order,
+    extract_price_cap,
+    is_plain_yes,
+)
 
 
 @pytest.mark.parametrize("message", ["yes", "Yes!", "ok place it", "haan", "theek hai", "sure, go ahead"])
@@ -72,3 +78,17 @@ def test_yes_after_a_different_question_is_blocked():
     state = previewed(turn=1)
     state.turn = 3  # turn 2 was another exchange ("yes but cheaper" -> options)
     assert not check_place_order(state, "yes", {}).allowed
+    
+def test_price_cap_extracted():
+    assert extract_price_cap("a dessert under 150") == 150
+    assert extract_price_cap("vegetarian dinner without dairy under ₹350") == 350
+    assert extract_price_cap("chicken biryani for two") is None
+
+
+def test_order_over_the_stated_limit_needs_the_amount_named():
+    state = previewed(total=272, turn=1)
+    state.price_cap = 150
+    state.turn = 2
+    assert not check_place_order(state, "yes", {}).allowed  # vague yes: blocked, Genie must ask
+    state.turn = 3
+    assert check_place_order(state, "yes, 272 is fine", {}).allowed  # named the amount
