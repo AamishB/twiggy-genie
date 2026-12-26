@@ -11,14 +11,14 @@ from app.agent.policy import (
 )
 
 
-@pytest.mark.parametrize("message", ["yes", "Yes!", "ok place it", "haan", "theek hai", "sure, go ahead"])
+@pytest.mark.parametrize("message", ["yes", "Yes!", "ok place it", "haan", "theek hai", "sure, go ahead","go ahead","place the order"])
 def test_plain_yes(message):
     assert is_plain_yes(message)
 
 
 @pytest.mark.parametrize(
     "message",
-    ["yes but make it two", "no", "swap the paneer", "maybe", "", "yes " + "please " * 10],
+    ["yes but make it two", "no", "swap the paneer", "maybe", "", "yes " + "please " * 10,"go with your best suggestion", "go for something cheaper",],
 )
 def test_not_a_plain_yes(message):
     assert not is_plain_yes(message)
@@ -87,13 +87,24 @@ def test_price_cap_extracted():
     assert extract_price_cap("200 tak ka dessert") == 200
 
 
-def test_order_over_the_stated_limit_needs_the_amount_named():
+def test_order_over_the_stated_limit_needs_a_yes_to_the_amount_question():
     state = previewed(total=272, turn=1)
     state.price_cap = 150
     state.turn = 2
-    assert not check_place_order(state, "yes", {}).allowed  # vague yes: blocked, Genie must ask
+    assert not check_place_order(state, "yes", {}).allowed  # the gate makes Genie ask about ₹272
     state.turn = 3
-    assert check_place_order(state, "yes, 272 is fine", {}).allowed  # named the amount
+    decision = check_place_order(state, "haa", {})  # a plain yes to "₹272, should I go ahead?"
+    assert decision.allowed
+    assert decision.arguments["confirm_over_budget"] is True  # the same answer covers the budget
+
+
+def test_vague_reply_to_the_amount_question_is_refused():
+    state = previewed(total=272, turn=1)
+    state.price_cap = 150
+    state.turn = 2
+    check_place_order(state, "yes", {})
+    state.turn = 3
+    assert not check_place_order(state, "go with your best suggestion", {}).allowed
     
 def test_over_budget_flag_needs_a_yes_after_the_server_asked():
     state = previewed(total=600, turn=1)

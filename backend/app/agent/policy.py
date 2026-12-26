@@ -5,8 +5,10 @@ from dataclasses import asdict, dataclass
 
 YES_STARTS = {
     "yes", "yeah", "yep", "yup", "y", "ok", "okay", "sure", "confirm", "confirmed",
-    "go", "place", "haan", "han", "ha", "ji", "theek", "thik", "correct",
+    "correct", "done",
+    "haan", "haa", "han", "ha", "hanji", "haanji", "ji", "theek", "thik", "bilkul",
 }
+YES_PHRASES = {("go", "ahead"), ("place", "it"), ("place", "the"), ("place", "order")}
 CHANGE_WORDS = {
     "but", "change", "swap", "remove", "add", "instead", "not", "no", "wait", "cancel",
     "make", "without", "more", "less", "different", "another", "replace",
@@ -31,13 +33,13 @@ def extract_price_cap(message: str) -> int | None:
 
 
 def is_plain_yes(message: str) -> bool:
-    """A short, unconditional yes. 'Yes but make it two' is not a yes."""
+    """A short, unconditional yes. 'Yes but make it two' and 'go with the cheaper one' are not."""
     words = re.sub(r"[^\w\s]", " ", message.lower()).split()
     if not words or len(words) > MAX_YES_WORDS:
         return False
     if CHANGE_WORDS & set(words):
         return False
-    return words[0] in YES_STARTS
+    return words[0] in YES_STARTS or tuple(words[:2]) in YES_PHRASES
 
 
 @dataclass
@@ -76,32 +78,33 @@ def check_place_order(state: OrderState, user_message: str, arguments: dict) -> 
     if state.pending_confirmation_id is None or state.preview_turn is None:
         return Decision(False, arguments, "No preview has been shown. Call preview_order and show it to the user first.")
 
-    # The yes must answer the message that asked for it: the preview, or the high-value question
+    # The yes must answer the message that asked for it: the preview, or an amount question
     asked_turns = [t for t in (state.preview_turn, state.high_value_asked_turn, state.cap_asked_turn) if t is not None]
     if max(asked_turns) != state.turn - 1:
         return Decision(False, arguments, "The user's reply wasn't to the preview. Call preview_order again and ask for a yes.")
     if not is_plain_yes(user_message):
         return Decision(False, arguments, "The user hasn't clearly said yes. Ask them to confirm the preview.")
-    
+
+    # Did the user just answer a question about the exact amount?
+    amount_confirmed = state.turn - 1 in (state.high_value_asked_turn, state.cap_asked_turn)
+
     if state.price_cap and state.pending_total and state.pending_total > state.price_cap:
-        named = [int(n) for n in re.findall(r"\d+", user_message)]  
-        if not any(n >= state.pending_total for n in named):
+        if not amount_confirmed:
             state.cap_asked_turn = state.turn
             return Decision(
                 False,
                 arguments,
                 f"The total ₹{state.pending_total} is above the user's limit of ₹{state.price_cap}. "
-                f"Ask if they accept ₹{state.pending_total}; they must reply with that amount.",
+                f"Ask exactly: \"That's ₹{state.pending_total}, above your ₹{state.price_cap} limit. Should I go ahead?\"",
             )
-        state.price_cap = state.pending_total  # they agreed to this number
+        state.price_cap = state.pending_total  # they agreed to this exact amount
 
-    high_value_ok = state.high_value_asked_turn == state.turn - 1
     return Decision(
         True,
         {
             "confirmation_id": state.pending_confirmation_id,  # ours, never the model's
-            "confirm_high_value": bool(arguments.get("confirm_high_value")) and high_value_ok,
-            "confirm_over_budget": bool(arguments.get("confirm_over_budget")) and high_value_ok,
+            "confirm_high_value": amount_confirmed,
+            "confirm_over_budget": amount_confirmed,
         },
     )
 
