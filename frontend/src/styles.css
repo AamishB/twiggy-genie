@@ -254,7 +254,7 @@ code {
   outline-offset: 1px;
 }
 .btn,
-.composer button {
+.composer .send {
   background: var(--terracotta);
   color: #fff;
   border: 0;
@@ -268,7 +268,7 @@ code {
   margin-top: 6px;
 }
 .btn:disabled,
-.composer button:disabled {
+.composer .send:disabled {
   opacity: 0.5;
   cursor: default;
 }
@@ -570,26 +570,5 @@ code {
   display: block;
 }
 .composer .mic.on .icon {
-  filter: brightness(0) invert(1);
-} /* white icon on the red "listening" button */
-.mic.on {
-  background: var(--terracotta);
-  color: #fff;
-  border-color: var(--terracotta);
-  animation: pulse 0.8s infinite alternate;
-}
-.speak.on {
-  background: #d7efe9;
-  border-color: var(--teal);
-}
-
-.icon {
-  width: 24px;
-  height: 24px;
-  object-fit: contain;
-  display: block;
-  margin: auto;
-}
-.mic.on .icon {
   filter: brightness(0) invert(1);
 } /* white icon on the red "listening" button */
