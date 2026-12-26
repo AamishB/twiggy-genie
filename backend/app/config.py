@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     llm_max_tokens: int = 700  # longest reply
     llm_reasoning: dict = {"enabled": True}  # OpenRouter "reasoning" setting
     port: int = 8000  # Render sets PORT
+    static_dir: str = "../frontend/dist"  # the built React app; /app/static in Docker
 
     @property
     def sqlalchemy_url(self) -> str:
