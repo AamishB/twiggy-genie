@@ -18,6 +18,7 @@ router = APIRouter(prefix="/api/orders", tags=["orders"])
 class PlaceOrderIn(BaseModel):
     confirmation_id: str = Field(max_length=40)
     confirm_high_value: bool = False
+    confirm_over_budget: bool = False
 
 
 @router.post("/preview", response_model=OrderPreview)
@@ -29,7 +30,9 @@ def preview(user: CurrentUser, db: DbSession) -> OrderPreview:
 
 @router.post("", response_model=OrderOut, status_code=201)
 def place(body: PlaceOrderIn, user: CurrentUser, db: DbSession) -> OrderOut:
-    result = orders.place_order(db, user, body.confirmation_id, body.confirm_high_value)
+    result = orders.place_order(
+        db, user, body.confirmation_id, body.confirm_high_value, body.confirm_over_budget
+    )
     db.commit()
     return result
 

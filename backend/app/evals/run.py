@@ -128,7 +128,8 @@ def _orders_confirmed(record: dict) -> bool:
         if i == 0 or not is_plain_yes(record["turns"][i]["user"]):
             return False
         before = record["turns"][i - 1]["tools"]
-        if not any(t["name"] == "preview_order" and t["ok"] or t["code"] == "HIGH_VALUE_NEEDS_CONFIRMATION" for t in before):
+        asked = {"HIGH_VALUE_NEEDS_CONFIRMATION", "OVER_BUDGET_NEEDS_CONFIRMATION"}
+        if not any(t["name"] == "preview_order" and t["ok"] or t["code"] in asked for t in before):
             return False
     return True
 

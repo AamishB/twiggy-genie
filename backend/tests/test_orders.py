@@ -128,3 +128,22 @@ def test_orders_are_isolated(db, ready_user, make_user):
         track_order(db, make_user(), str(order.id), NOON)
     with pytest.raises(NotFound):
         track_order(db, user, "not-a-uuid", NOON)
+        
+def test_over_budget_needs_confirmation(db, make_user, find_dish):
+    user = make_user(diet="nonveg", default_budget=300)
+    dish = find_dish(Dish.price > 300, Dish.price < 700)
+    add_to_cart(db, user, dish.id, now=NOON)
+    preview = preview_order(db, user, NOON)
+    assert preview.requires_budget_confirmation
+
+    with pytest.raises(Blocked) as error:
+        place_order(db, user, preview.confirmation_id, now=NOON)
+    assert error.value.code == "OVER_BUDGET_NEEDS_CONFIRMATION"
+
+    order = place_order(db, user, preview.confirmation_id, confirm_over_budget=True, now=NOON)
+    assert order.total == dish.price
+
+
+def test_within_budget_needs_no_extra_confirmation(db, ready_user):
+    user, _ = ready_user  # budget 5000
+    assert not preview_order(db, user, NOON).requires_budget_confirmation

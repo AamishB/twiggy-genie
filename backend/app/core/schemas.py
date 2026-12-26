@@ -100,6 +100,7 @@ class OrderPreview(BaseModel):
     expires_at: datetime
     requires_high_value_confirmation: bool
     warnings: list[str]
+    requires_budget_confirmation: bool
 
 
 class OrderItemOut(BaseModel):

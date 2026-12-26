@@ -92,3 +92,14 @@ def test_order_over_the_stated_limit_needs_the_amount_named():
     assert not check_place_order(state, "yes", {}).allowed  # vague yes: blocked, Genie must ask
     state.turn = 3
     assert check_place_order(state, "yes, 272 is fine", {}).allowed  # named the amount
+    
+def test_over_budget_flag_needs_a_yes_after_the_server_asked():
+    state = previewed(total=600, turn=1)
+    state.turn = 2
+    first = check_place_order(state, "yes", {"confirm_over_budget": True})
+    assert first.allowed and first.arguments["confirm_over_budget"] is False  # stripped
+
+    after_tool(state, "place_order", False, None, json.dumps({"code": "OVER_BUDGET_NEEDS_CONFIRMATION"}))
+    state.turn = 3
+    third = check_place_order(state, "yes", {"confirm_over_budget": True})
+    assert third.allowed and third.arguments["confirm_over_budget"] is True

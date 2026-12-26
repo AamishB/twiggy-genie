@@ -81,6 +81,7 @@ def preview_order(db: Session, user: User, now: datetime | None = None) -> Order
         expires_at=confirmation.expires_at,
         requires_high_value_confirmation=high_value,
         warnings=warnings,
+        requires_budget_confirmation=cart.subtotal > user.default_budget and not high_value,
     )
 
 
@@ -89,6 +90,7 @@ def place_order(
     user: User,
     confirmation_id: str,
     confirm_high_value: bool = False,
+    confirm_over_budget: bool = False,
     now: datetime | None = None,
 ) -> OrderOut:
     now = now or utcnow()
@@ -117,6 +119,13 @@ def place_order(
             f"The total is ₹{cart.subtotal}, above ₹{HIGH_VALUE_LIMIT}. Ask the user to confirm this "
             "amount, then call place_order again with confirm_high_value set to true.",
             {"total": cart.subtotal},
+        )
+    if cart.subtotal > user.default_budget and not (confirm_over_budget or confirm_high_value):
+        raise Blocked(
+            "OVER_BUDGET_NEEDS_CONFIRMATION",
+            f"The total is ₹{cart.subtotal}, above the user's budget of ₹{user.default_budget}. "
+            "Ask the user to confirm this amount, then call place_order again with confirm_over_budget set to true.",
+            {"total": cart.subtotal, "budget": user.default_budget},
         )
 
     prep = max(line.dish.prep_minutes for line in cart.lines)
