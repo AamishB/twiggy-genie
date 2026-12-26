@@ -1,9 +1,16 @@
+import uuid
+
+import anyio
 from fastapi import APIRouter
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.api.deps import CurrentUser, DbSession
 from app.core import orders
+from app.core.errors import NotFound
 from app.core.schemas import OrderOut, OrderPreview
+from app.db.models import User
+from app.db.session import SessionLocal
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
@@ -42,3 +49,39 @@ def cancel(order_id: str, user: CurrentUser, db: DbSession) -> OrderOut:
     result = orders.cancel_order(db, user, order_id)
     db.commit()
     return result
+
+TERMINAL = {"DELIVERED", "CANCELLED"}
+
+
+def _track(user_id: uuid.UUID, order_id: str) -> OrderOut:
+    with SessionLocal() as db:
+        user = db.get(User, user_id)
+        if user is None:
+            raise NotFound("ORDER_NOT_FOUND", f"No order with id {order_id}")
+        return orders.track_order(db, user, order_id)
+
+
+@router.get("/{order_id}/events")
+async def order_events(order_id: str, user: CurrentUser) -> StreamingResponse:
+    """Push the order's status to the browser whenever it changes, until it's delivered or cancelled."""
+    user_id = user.id
+    first = await anyio.to_thread.run_sync(_track, user_id, order_id)  # 404 before streaming starts
+
+    async def stream():
+        order, last = first, None
+        while True:
+            if order.status != last:
+                yield f"event: status\ndata: {order.model_dump_json()}\n\n"
+                last = order.status
+            else:
+                yield ": keep-alive\n\n"  # a comment line; stops proxies closing an idle stream
+            if order.status in TERMINAL:
+                yield "event: end\ndata: {}\n\n"
+                return
+            await anyio.sleep(2)
+            order = await anyio.to_thread.run_sync(_track, user_id, order_id)
+
+    return StreamingResponse(
+        stream(), media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

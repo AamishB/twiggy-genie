@@ -1,9 +1,11 @@
 from collections.abc import Callable
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api import auth, catalogue, eval
 from app.api import cart as cart_api
@@ -44,6 +46,16 @@ def create_app(session_factory: Callable[[], Any] = SessionLocal) -> FastAPI:
     app.include_router(cart_api.router)
     app.include_router(orders_api.router)
     app.include_router(chat_api.router)
+    
+    static_dir = Path(settings.static_dir)
+    if (static_dir / "index.html").is_file():
+        app.mount("/assets", StaticFiles(directory=static_dir / "assets"), name="assets")
+        if (static_dir / "art").is_dir():
+            app.mount("/art", StaticFiles(directory=static_dir / "art"), name="art")
+
+        @app.get("/", include_in_schema=False)
+        def index() -> FileResponse:
+            return FileResponse(static_dir / "index.html")
 
     app.mount("/", mcp_app)  # must be last: it matches every path not handled above
     return app
