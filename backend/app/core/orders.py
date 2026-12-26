@@ -113,6 +113,13 @@ def place_order(
             "CART_CHANGED",
             "The cart changed after the preview. Show the user the new preview and ask again.",
         )
+    if cart.subtotal > HIGH_VALUE_LIMIT and not confirm_high_value:
+        raise Blocked(
+            "HIGH_VALUE_NEEDS_CONFIRMATION",
+            f"The total is ₹{cart.subtotal}, above ₹{HIGH_VALUE_LIMIT}. Ask the user to confirm this "
+            "amount, then call place_order again with confirm_high_value set to true.",
+            {"total": cart.subtotal},
+        )
     if cart.subtotal > user.default_budget and not (confirm_over_budget or confirm_high_value):
         raise Blocked(
             "OVER_BUDGET_NEEDS_CONFIRMATION",
