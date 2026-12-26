@@ -541,3 +541,23 @@ code {
     transition: none !important;
   }
 }
+
+.mic,
+.speak {
+  flex: none;
+  width: 46px;
+  border-radius: 10px;
+  border: 1.5px solid var(--kraft-dark);
+  background: var(--paper-2);
+  font-size: 18px;
+}
+.mic.on {
+  background: var(--terracotta);
+  color: #fff;
+  border-color: var(--terracotta);
+  animation: pulse 0.8s infinite alternate;
+}
+.speak.on {
+  background: #d7efe9;
+  border-color: var(--teal);
+}
