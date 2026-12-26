@@ -1,6 +1,6 @@
 # Decisions
 
-Each entry: what we chose, why, and what we gave up.
+Each entry: what I chose, why, and what I gave up.
 
 ## Stack and deployment
 
@@ -84,7 +84,7 @@ Each entry: what we chose, why, and what we gave up.
 ### Migrations run on container start
 
 - **Why:** production's schema always matches the deployed code. If a migration fails, the app doesn't start and Render keeps the previous version running.
-- **Trade-off:** safe only with one instance. Several instances would race to migrate, and we'd then need a separate release step.
+- **Trade-off:** safe only with one instance. Several instances would race to migrate, and I'd then need a separate release step.
 
 ## Users and auth
 
@@ -125,13 +125,13 @@ Each entry: what we chose, why, and what we gave up.
 
 ### Eval endpoint: open, rate-limited, ignores unknown fields
 
-- **Why:** the judges' tests call it without a key, so it must be open. 60 requests a minute per IP stops anyone filling the database. Unknown fields are ignored because we don't control the judges' requests, but every field we use is strictly validated. Each call creates a fresh user with a 24-hour token.
+- **Why:** the judges' tests call it without a key, so it must be open. 60 requests a minute per IP stops anyone filling the database. Unknown fields are ignored because I don't control the judges' requests, but every field I use is strictly validated. Each call creates a fresh user with a 24-hour token.
 - **Trade-off:** anyone can create eval users within the rate limit.
 
 ### In-memory rate limiter
 
 - **Why:** simple and correct for one instance. The real client IP comes from Render's proxy headers, so visitors don't share one limit.
-- **Trade-off:** limits reset on restart and aren't shared between instances. Several instances would need Redis.
+- **Trade-off:** limits reset on restart and aren't shared betIen instances. Several instances would need Redis.
 
 ### Delivery coordinates derived from city and area
 
@@ -142,7 +142,7 @@ Each entry: what we chose, why, and what we gave up.
 
 ### ETA = dish prep + travel
 
-- **Why:** travel is straight-line distance × 1.3 (roads aren't straight) at 25 km/h, rounded up so we never promise a time we can't meet. Checked on the data: intent #1 (≤ 30 minutes in Bengaluru) still has matching dishes.
+- **Why:** travel is straight-line distance × 1.3 (roads aren't straight) at 25 km/h, rounded up so I never promise a time I can't meet. Checked on the data: intent #1 (≤ 30 minutes in Bengaluru) still has matching dishes.
 - **Trade-off:** no traffic or time-of-day effects.
 
 ### One rules module for diet and allergens
@@ -234,7 +234,7 @@ Each entry: what we chose, why, and what we gave up.
 
 ### Own bearer middleware instead of the SDK's OAuth
 
-- **Why:** we issue our own tokens, and the brief asks for a bearer token per user. One auth path for web and MCP.
+- **Why:** I issue our own tokens, and the brief asks for a bearer token per user. One auth path for web and MCP.
 - **Trade-off:** clients expecting OAuth discovery must be given a token.
 
 ### Identity only from the token
